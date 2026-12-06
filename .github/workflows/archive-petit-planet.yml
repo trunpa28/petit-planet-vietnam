@@ -1,0 +1,39 @@
+name: Archive Petit Planet
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download website
+        run: |
+          mkdir -p mirror
+          wget \
+            --recursive \
+            --level=3 \
+            --page-requisites \
+            --convert-links \
+            --adjust-extension \
+            --no-parent \
+            --domains=wusagi.com \
+            --directory-prefix=mirror \
+            --wait=2 \
+            --random-wait \
+            https://wusagi.com/petitplanet/
+
+      - name: Save to GitHub
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add mirror/
+          git diff --cached --quiet || git commit -m "Archive Petit Planet"
+          git push
