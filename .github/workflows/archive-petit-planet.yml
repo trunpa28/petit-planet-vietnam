@@ -60,12 +60,15 @@ jobs:
               if value:
     value = value.split("?")[0].split("#")[0]
 
-    if re.search(
-        r"\.(png|webp|jpg|jpeg|gif|svg|ico|woff2?|ttf|otf|avif)$",
-        value,
-        re.I
-    ):
-        paths.add(value)
+              if value:
+                  value = value.split("?")[0].split("#")[0]
+
+                  if re.search(
+                      r"\.(png|webp|jpg|jpeg|gif|svg|ico|woff2?|ttf|otf|avif)$",
+                      value,
+                      re.I
+                  ):
+                      paths.add(value)
 
           # Find recipe image names.
           module = (
