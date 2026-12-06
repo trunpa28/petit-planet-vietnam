@@ -14,26 +14,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Download website
+      - name: Download website files
         run: |
-          mkdir -p mirror
-          wget \
-            --recursive \
-            --level=3 \
-            --page-requisites \
-            --convert-links \
-            --adjust-extension \
-            --no-parent \
-            --domains=wusagi.com \
-            --directory-prefix=mirror \
-            --wait=2 \
-            --random-wait \
-            https://wusagi.com/petitplanet/
+          mkdir -p mirror/wusagi.com/petitplanet
+          mkdir -p mirror/wusagi.com/assets
+
+          curl -fL https://wusagi.com/petitplanet \
+            -o mirror/wusagi.com/petitplanet/index.html
+
+          curl -fL https://wusagi.com/assets/index-D6bWt5mm.js \
+            -o mirror/wusagi.com/assets/index-D6bWt5mm.js
+
+          curl -fL https://wusagi.com/assets/index-ChbzmQ8t.css \
+            -o mirror/wusagi.com/assets/index-ChbzmQ8t.css
 
       - name: Save to GitHub
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add mirror/
-          git diff --cached --quiet || git commit -m "Archive Petit Planet"
+          git diff --cached --quiet || git commit -m "Download Petit Planet assets"
           git push
