@@ -16,32 +16,115 @@ jobs:
 
       - name: Download website files
         run: |
+          set -e
           mkdir -p mirror/wusagi.com/petitplanet
           mkdir -p mirror/wusagi.com/assets
 
-          cd mirror/wusagi.com
+          curl -fLsS https://wusagi.com/petitplanet \
+            -o mirror/wusagi.com/petitplanet/index.html
 
-          curl -fL https://wusagi.com/petitplanet \
-            -o petitplanet/index.html
+          for file in \
+            index-D6bWt5mm.js \
+            index-ChbzmQ8t.css \
+            PetitPlanetPage-hNxn3YTW.js \
+            PetitPlanetPage-sY-oeYer.css
+          do
+            curl -fLsS "https://wusagi.com/assets/$file" \
+              -o "mirror/wusagi.com/assets/$file"
+          done
 
-          cd assets
+      - name: Download image resources
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          from urllib.request import Request, urlopen
 
-          curl -fL https://wusagi.com/assets/index-D6bWt5mm.js \
-            -o index-D6bWt5mm.js
+          root = Path("mirror/wusagi.com")
+          assets = root / "assets"
 
-          curl -fL https://wusagi.com/assets/index-ChbzmQ8t.css \
-            -o index-ChbzmQ8t.css
+          files = list(assets.glob("*.js")) + list(assets.glob("*.css"))
+          source = "\n".join(
+              p.read_text(encoding="utf-8", errors="ignore")
+              for p in files
+          )
 
-          curl -fL https://wusagi.com/assets/PetitPlanetPage-hNxn3YTW.js \
-            -o PetitPlanetPage-hNxn3YTW.js
+          paths = set()
 
-          curl -fL https://wusagi.com/assets/PetitPlanetPage-sY-oeYer.css \
-            -o PetitPlanetPage-sY-oeYer.css
+          # Find image and font paths referenced in CSS and JavaScript.
+          for path in re.findall(
+              r'["\'](/assets/[^"\']+)["\']|url\(["\']?(/assets/[^)"\']+)',
+              source
+          ):
+              value = next((x for x in path if x), "")
+              if value:
+                  paths.add(value.split("?")[0])
+
+          # Find recipe image names.
+          module = (
+              assets / "PetitPlanetPage-hNxn3YTW.js"
+          ).read_text(encoding="utf-8", errors="ignore")
+
+          match = re.search(r'X=\{(.*?)\},M=n=>', module)
+
+          if match:
+              for slug in re.findall(r':"([a-z0-9]+)"', match.group(1)):
+                  paths.add(
+                      f"/assets/petitplanet/dishes/{slug}.webp"
+                  )
+
+          # Find villager portrait names.
+          match = re.search(r'ae=\{(.*?)\},se=\{', module)
+
+          if match:
+              entries = match.group(1)
+
+              for slug in re.findall(
+                  r'slug:"([a-z0-9]+)"', entries
+              ):
+                  paths.add(
+                      f"/assets/petitplanet/villagers/head-{slug}.webp"
+                  )
+
+              for slug, portrait in re.findall(
+                  r'slug:"([a-z0-9]+)",id:"\d+",portrait:(![01])',
+                  entries
+              ):
+                  if portrait == "!0":
+                      paths.add(
+                          f"/assets/petitplanet/villagers/{slug}.webp"
+                      )
+
+          # Download each discovered public asset.
+          for path in sorted(paths):
+              target = root / path.lstrip("/")
+              target.parent.mkdir(parents=True, exist_ok=True)
+
+              url = "https://wusagi.com" + path
+
+              try:
+                  request = Request(
+                      url,
+                      headers={"User-Agent": "Mozilla/5.0"}
+                  )
+
+                  with urlopen(request, timeout=25) as response:
+                      data = response.read()
+
+                  if data:
+                      target.write_bytes(data)
+                      print("Downloaded:", path)
+
+              except Exception as error:
+                  print("Skipped:", path, error)
+
+          print("Finished checking image resources.")
+          PY
 
       - name: Save to GitHub
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add mirror/
-          git diff --cached --quiet || git commit -m "Download Petit Planet page files"
+          git diff --cached --quiet || git commit -m "Download Petit Planet image resources"
           git push
