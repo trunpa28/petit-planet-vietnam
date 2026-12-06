@@ -1,0 +1,102 @@
+name: Build and deploy Petit Planet
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "mirror/**"
+      - ".github/workflows/deploy-pages.yml"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare website
+        run: |
+          set -e
+          mkdir -p public/assets
+          cp mirror/wusagi.com/petitplanet/index.html public/index.html
+          cp mirror/wusagi.com/assets/* public/assets/
+
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+
+          root = Path("public")
+          assets = root / "assets"
+
+          sources = list(assets.glob("*.js")) + list(assets.glob("*.css"))
+          source = "\n".join(
+              p.read_text(encoding="utf-8", errors="ignore")
+              for p in sources
+          )
+
+          refs = set(re.findall(
+              r'["\']((?:assets/|/assets/)[^"\']+\.(?:js|css))["\']',
+              source
+          ))
+
+          for ref in sorted(refs):
+              path = "/" + ref.lstrip("/")
+              target = root / path.lstrip("/")
+
+              if target.exists():
+                  continue
+
+              target.parent.mkdir(parents=True, exist_ok=True)
+
+              try:
+                  req = Request(
+                      "https://wusagi.com" + path,
+                      headers={"User-Agent": "Mozilla/5.0"}
+                  )
+
+                  with urlopen(req, timeout=30) as response:
+                      target.write_bytes(response.read())
+
+                  print("Downloaded:", path)
+
+              except Exception as error:
+                  print("Skipped:", path, error)
+
+          html = (root / "index.html").read_text(encoding="utf-8")
+          html = html.replace('<base href="/"', '<base href="./"')
+          html = html.replace('src="/assets/', 'src="./assets/')
+          html = html.replace('href="/assets/', 'href="./assets/')
+
+          (root / "index.html").write_text(html, encoding="utf-8")
+          (root / "404.html").write_text(html, encoding="utf-8")
+          PY
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload website
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+
+    steps:
+      - name: Deploy website
+        id: deployment
+        uses: actions/deploy-pages@v4
