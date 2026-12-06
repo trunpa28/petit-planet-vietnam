@@ -63,19 +63,40 @@ jobs:
                       "https://wusagi.com" + path,
                       headers={"User-Agent": "Mozilla/5.0"}
                   )
-
                   with urlopen(req, timeout=30) as response:
                       target.write_bytes(response.read())
-
                   print("Downloaded:", path)
-
               except Exception as error:
                   print("Skipped:", path, error)
 
+          app_js = assets / "index-D6bWt5mm.js"
+          js = app_js.read_text(encoding="utf-8")
+
+          js = js.replace(
+              'function hn(){return W_(window.location.pathname,window.location.search,window.location.hash)}',
+              'function hn(){return W_(window.location.pathname.replace(/^\\/petit-planet-vietnam(?=\\/|$)/,""),window.location.search,window.location.hash)}'
+          )
+
+          js = js.replace(
+              'return f?`${h}?${f}`:h',
+              'return `/petit-planet-vietnam${f?`${h}?${f}`:h}`'
+          )
+
+          app_js.write_text(js, encoding="utf-8")
+
           html = (root / "index.html").read_text(encoding="utf-8")
-          html = html.replace('<base href="/"', '<base href="./"')
-          html = html.replace('src="/assets/', 'src="./assets/')
-          html = html.replace('href="/assets/', 'href="./assets/')
+          html = html.replace(
+              '<base href="/"',
+              '<base href="/petit-planet-vietnam/"'
+          )
+          html = html.replace(
+              'src="/assets/',
+              'src="/petit-planet-vietnam/assets/'
+          )
+          html = html.replace(
+              'href="/assets/',
+              'href="/petit-planet-vietnam/assets/'
+          )
 
           (root / "index.html").write_text(html, encoding="utf-8")
           (root / "404.html").write_text(html, encoding="utf-8")
