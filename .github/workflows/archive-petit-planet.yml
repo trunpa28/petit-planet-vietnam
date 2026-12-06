@@ -19,19 +19,29 @@ jobs:
           mkdir -p mirror/wusagi.com/petitplanet
           mkdir -p mirror/wusagi.com/assets
 
+          cd mirror/wusagi.com
+
           curl -fL https://wusagi.com/petitplanet \
-            -o mirror/wusagi.com/petitplanet/index.html
+            -o petitplanet/index.html
+
+          cd assets
 
           curl -fL https://wusagi.com/assets/index-D6bWt5mm.js \
-            -o mirror/wusagi.com/assets/index-D6bWt5mm.js
+            -o index-D6bWt5mm.js
 
           curl -fL https://wusagi.com/assets/index-ChbzmQ8t.css \
-            -o mirror/wusagi.com/assets/index-ChbzmQ8t.css
+            -o index-ChbzmQ8t.css
+
+          curl -fL https://wusagi.com/assets/PetitPlanetPage-hNxn3YTW.js \
+            -o PetitPlanetPage-hNxn3YTW.js
+
+          curl -fL https://wusagi.com/assets/PetitPlanetPage-sY-oeYer.css \
+            -o PetitPlanetPage-sY-oeYer.css
 
       - name: Save to GitHub
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add mirror/
-          git diff --cached --quiet || git commit -m "Download Petit Planet assets"
+          git diff --cached --quiet || git commit -m "Download Petit Planet page files"
           git push
